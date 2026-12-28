@@ -1,6 +1,6 @@
 # eider-toml
 
-TOML for [Eider](https://github.com/klxdev/eider-lang): a `std/serialization` format, a complete TOML 1.0 document tree with source lines, and an older flattened subset. Pure Eider; it needs no capability.
+TOML for [Eider](https://github.com/eider-lang/eider-lang): a `std/serialization` format, a complete TOML 1.0 document tree with source lines, and an older flattened subset. Pure Eider; it needs no capability.
 
 - **Typed values** (`import toml`, eider-lang #167): a type with `@[derive(Serialize, Deserialize)]`
   goes to TOML with `toml.to_string(x)` and comes back with
@@ -59,7 +59,7 @@ sh scripts/test.sh      # build, then run tests/*.ei against their .out files
 EIDER_TOOLCHAIN=../eider-lang sh scripts/test.sh   # the same, against an eider-lang checkout
 ```
 
-The scripts use the toolchain [`eider`](https://github.com/klxdev/eider-lang/blob/main/docs/site/tooling/eider.md)
+The scripts use the toolchain [`eider`](https://github.com/eider-lang/eider-lang/blob/main/docs/site/tooling/eider.md)
 picks: `$EIDER_TOOLCHAIN` (an installed toolchain's directory, or an eider-lang checkout for
 unreleased work), else the installed release for `eider.toml`'s `eider = "0.11"` (what
 `eider toolchain show` prints here). Install `eider` and the latest toolchain with
