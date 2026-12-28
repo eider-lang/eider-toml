@@ -3,6 +3,10 @@
 eider-toml's versions (semver). Before 1.0 the MAJOR.MINOR is the Eider toolchain's it goes
 with (`eider` in eider.toml), the PATCH its own.
 
+## 0.11.0
+
+For Eider 0.11: the version and the `eider` series move to 0.11 with the toolchain; no source changes.
+
 ## 0.10.1
 
 For Eider 0.10. Additions for reading a file through the document tree and still saying where a value is (eider-lang #174: eider-pkg reads `eider.toml` this way from Eider 0.10.3), and one fix. Nothing is removed: the flattened `toml.parse`/`get`/`children`/`quote` are as they were.
