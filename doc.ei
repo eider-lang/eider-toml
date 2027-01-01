@@ -21,38 +21,38 @@ import std.serialization
 import std.strings
 import std.time
 
-pub const STR: u32 = 1
-pub const INT: u32 = 2
-pub const FLOAT: u32 = 3
-pub const BOOL: u32 = 4
+const STR: u32 = 1
+const INT: u32 = 2
+const FLOAT: u32 = 3
+const BOOL: u32 = 4
 /// A date-time with an offset (`1979-05-27T07:32:00Z`).
-pub const DATETIME: u32 = 5
+const DATETIME: u32 = 5
 /// A date-time, a date or a time without an offset: it names no instant.
-pub const LOCAL: u32 = 6
-pub const ARRAY: u32 = 7
-pub const TABLE: u32 = 8
+const LOCAL: u32 = 6
+const ARRAY: u32 = 7
+const TABLE: u32 = 8
 
 /// `a` is the index into `strs` (STR, FLOAT, DATETIME, LOCAL) or `conts` (ARRAY, TABLE); `n`
 /// the integer or the bool.
-pub type Node = { kind: u32, a: u32, n: i64, line: u32 }
+type Node = { kind: u32, a: u32, n: i64, line: u32 }
 
 // the state of a table: how it came to be, for the redefinition rules
-const IMPLICIT: u32 = 0
-const DEFINED: u32 = 1
-const DOTTED: u32 = 2
-const CLOSED: u32 = 3
+private const IMPLICIT: u32 = 0
+private const DEFINED: u32 = 1
+private const DOTTED: u32 = 2
+private const CLOSED: u32 = 3
 // the state of an array: a static array is closed to `[[...]]`
-const STATIC: u32 = 4
-const TABLES: u32 = 5
+private const STATIC: u32 = 4
+private const TABLES: u32 = 5
 
-type Cont = { keys: List[List[u8]], vals: List[u32], state: u32 }
+private type Cont = { keys: List[List[u8]], vals: List[u32], state: u32 }
 
-pub type Doc = { nodes: List[Node], conts: List[Cont], strs: List[List[u8]], root: u32 }
+type Doc = { nodes: List[Node], conts: List[Cont], strs: List[List[u8]], root: u32 }
 
-pub type ParseError = { line: u32, col: u32, msg: String }
+type ParseError = { line: u32, col: u32, msg: String }
 
 /// "line L, column C: message"
-pub fn error_text(e: ParseError) -> List[u8] {
+fn error_text(e: ParseError) -> List[u8] {
     let mut m = "line ".bytes()
     bytes.append(inout m, bytes.from_u64(e.line as u64))
     bytes.append(inout m, ", column ".bytes())
@@ -62,25 +62,25 @@ pub fn error_text(e: ParseError) -> List[u8] {
     m
 }
 
-type P = { src: List[u8], i: usize, line: u32, col: u32, doc: Doc, depth: u32 }
+private type P = { src: List[u8], i: usize, line: u32, col: u32, doc: Doc, depth: u32 }
 
-const MAX_DEPTH: u32 = 128
+private const MAX_DEPTH: u32 = 128
 
-fn fail(p: P, m: str) -> ParseError { ParseError(p.line, p.col, String.from(m)) }
+private fn fail(p: P, m: str) -> ParseError { ParseError(p.line, p.col, String.from(m)) }
 
-fn peek(p: P) -> u8 {
+private fn peek(p: P) -> u8 {
     if p.i < p.src.len() { return p.src[p.i] }
     0
 }
 
-fn peek_at(p: P, k: usize) -> u8 {
+private fn peek_at(p: P, k: usize) -> u8 {
     if p.i + k < p.src.len() { return p.src[p.i + k] }
     0
 }
 
-fn at_end(p: P) -> bool { p.i >= p.src.len() }
+private fn at_end(p: P) -> bool { p.i >= p.src.len() }
 
-fn bump(inout p: P) {
+private fn bump(inout p: P) {
     if p.i < p.src.len() {
         if p.src[p.i] == 10 {
             p.line += 1
@@ -93,12 +93,12 @@ fn bump(inout p: P) {
 }
 
 /// Spaces and tabs.
-fn blank(inout p: P) {
+private fn blank(inout p: P) {
     while peek(p) == 32 || peek(p) == 9 { bump(inout p) }
 }
 
 /// A comment, to the end of the line.
-fn comment(inout p: P) -> Result[(), ParseError] {
+private fn comment(inout p: P) -> Result[(), ParseError] {
     while !at_end(p) && peek(p) != 10 {
         let c = peek(p)
         if (c < 32 && c != 9 && c != 13) || c == 127 { return Err(fail(p, "a control character in a comment")) }
@@ -108,7 +108,7 @@ fn comment(inout p: P) -> Result[(), ParseError] {
 }
 
 /// Blanks, newlines and comments.
-fn space(inout p: P) -> Result[(), ParseError] {
+private fn space(inout p: P) -> Result[(), ParseError] {
     while !at_end(p) {
         let c = peek(p)
         if c == 32 || c == 9 || c == 10 || c == 13 {
@@ -123,7 +123,7 @@ fn space(inout p: P) -> Result[(), ParseError] {
 }
 
 /// Blanks, an optional comment, then a newline or the end of the input.
-fn end_line(inout p: P) -> Result[(), ParseError] {
+private fn end_line(inout p: P) -> Result[(), ParseError] {
     blank(inout p)
     if peek(p) == 35 { comment(inout p)? }
     if peek(p) == 13 && peek_at(p, 1) == 10 { bump(inout p) }
@@ -133,9 +133,9 @@ fn end_line(inout p: P) -> Result[(), ParseError] {
     Ok(())
 }
 
-fn is_bare(c: u8) -> bool { bytes.is_ident(c) || c == 45 }
+private fn is_bare(c: u8) -> bool { bytes.is_ident(c) || c == 45 }
 
-fn hexval(c: u8) -> i32 {
+private fn hexval(c: u8) -> i32 {
     if c >= 48 && c <= 57 { return (c - 48) as i32 }
     if c >= 97 && c <= 102 { return (c - 97) as i32 + 10 }
     if c >= 65 && c <= 70 { return (c - 65) as i32 + 10 }
@@ -143,7 +143,7 @@ fn hexval(c: u8) -> i32 {
 }
 
 /// Appends the UTF-8 encoding of scalar value `c`.
-fn put_utf8(inout out: List[u8], c: u32) {
+private fn put_utf8(inout out: List[u8], c: u32) {
     if c < 128 {
         out.push(c as u8)
     } else if c < 2048 {
@@ -162,7 +162,7 @@ fn put_utf8(inout out: List[u8], c: u32) {
 }
 
 /// `n` hex digits after `\u` or `\U`: one Unicode scalar value.
-fn unicode_escape(inout p: P, n: u32, inout out: List[u8]) -> Result[(), ParseError] {
+private fn unicode_escape(inout p: P, n: u32, inout out: List[u8]) -> Result[(), ParseError] {
     let mut v: u32 = 0
     for _ in 0..n {
         let h = hexval(peek(p))
@@ -176,7 +176,7 @@ fn unicode_escape(inout p: P, n: u32, inout out: List[u8]) -> Result[(), ParseEr
 }
 
 /// A string with its opening quote at the cursor: `"..."`, `'...'`, `"""..."""` or `'''...'''`.
-fn string(inout p: P) -> Result[List[u8], ParseError] {
+private fn string(inout p: P) -> Result[List[u8], ParseError] {
     let q = peek(p)
     let basic = q == 34
     let multi = peek_at(p, 1) == q && peek_at(p, 2) == q
@@ -268,7 +268,7 @@ fn string(inout p: P) -> Result[List[u8], ParseError] {
 }
 
 /// One key segment: bare or quoted.
-fn key_part(inout p: P) -> Result[List[u8], ParseError] {
+private fn key_part(inout p: P) -> Result[List[u8], ParseError] {
     let c = peek(p)
     if c == 34 || c == 39 {
         if peek_at(p, 1) == c && peek_at(p, 2) == c { return Err(fail(p, "a key is not a multi-line string")) }
@@ -284,7 +284,7 @@ fn key_part(inout p: P) -> Result[List[u8], ParseError] {
 }
 
 /// `a.b."c d"`: the segments.
-fn key_path(inout p: P) -> Result[List[List[u8]], ParseError] {
+private fn key_path(inout p: P) -> Result[List[List[u8]], ParseError] {
     let mut parts: List[List[u8]] = List.new()
     parts.push(key_part(inout p)?)
     blank(inout p)
@@ -299,27 +299,27 @@ fn key_path(inout p: P) -> Result[List[List[u8]], ParseError] {
 
 // ---- the arena
 
-fn add_node(inout p: P, kind: u32, a: u32, n: i64, line: u32) -> u32 {
+private fn add_node(inout p: P, kind: u32, a: u32, n: i64, line: u32) -> u32 {
     p.doc.nodes.push(Node(kind, a, n, line))
     (p.doc.nodes.len() - 1) as u32
 }
 
-fn add_str_node(inout p: P, kind: u32, text: List[u8], line: u32) -> u32 {
+private fn add_str_node(inout p: P, kind: u32, text: List[u8], line: u32) -> u32 {
     p.doc.strs.push(text)
     let ix = (p.doc.strs.len() - 1) as u32
     add_node(inout p, kind, ix, 0, line)
 }
 
-fn add_cont(inout p: P, kind: u32, state: u32, line: u32) -> u32 {
+private fn add_cont(inout p: P, kind: u32, state: u32, line: u32) -> u32 {
     p.doc.conts.push(Cont(List.new(), List.new(), state))
     let ix = (p.doc.conts.len() - 1) as u32
     add_node(inout p, kind, ix, 0, line)
 }
 
-fn cont_of(p: P, id: u32) -> u32 { p.doc.nodes[id as usize].a }
+private fn cont_of(p: P, id: u32) -> u32 { p.doc.nodes[id as usize].a }
 
 /// The child `key` of table `t`.
-fn find(p: P, t: u32, key: List[u8]) -> Option[u32] {
+private fn find(p: P, t: u32, key: List[u8]) -> Option[u32] {
     let c = cont_of(p, t) as usize
     let n = p.doc.conts[c].keys.len()
     for i in 0..n {
@@ -328,25 +328,25 @@ fn find(p: P, t: u32, key: List[u8]) -> Option[u32] {
     None
 }
 
-fn put(inout p: P, t: u32, key: List[u8], child: u32) {
+private fn put(inout p: P, t: u32, key: List[u8], child: u32) {
     let c = cont_of(p, t) as usize
     p.doc.conts[c].keys.push(key)
     p.doc.conts[c].vals.push(child)
 }
 
-fn push_elem(inout p: P, arr: u32, child: u32) {
+private fn push_elem(inout p: P, arr: u32, child: u32) {
     let c = cont_of(p, arr) as usize
     p.doc.conts[c].vals.push(child)
 }
 
-fn state_of(p: P, id: u32) -> u32 { p.doc.conts[cont_of(p, id) as usize].state }
+private fn state_of(p: P, id: u32) -> u32 { p.doc.conts[cont_of(p, id) as usize].state }
 
-fn set_state(inout p: P, id: u32, state: u32) {
+private fn set_state(inout p: P, id: u32, state: u32) {
     let c = cont_of(p, id) as usize
     p.doc.conts[c].state = state
 }
 
-fn last_elem(p: P, arr: u32) -> u32 {
+private fn last_elem(p: P, arr: u32) -> u32 {
     let c = cont_of(p, arr) as usize
     p.doc.conts[c].vals[p.doc.conts[c].vals.len() - 1].copy()
 }
@@ -354,9 +354,9 @@ fn last_elem(p: P, arr: u32) -> u32 {
 // ---- values
 
 /// The characters a number or date-time token is made of.
-fn is_token(c: u8) -> bool { bytes.is_ident(c) || c == 45 || c == 43 || c == 46 || c == 58 }
+private fn is_token(c: u8) -> bool { bytes.is_ident(c) || c == 45 || c == 43 || c == 46 || c == 58 }
 
-fn token(inout p: P) -> List[u8] {
+private fn token(inout p: P) -> List[u8] {
     let mut t: List[u8] = List.new()
     while is_token(peek(p)) {
         t.push(peek(p))
@@ -365,7 +365,7 @@ fn token(inout p: P) -> List[u8] {
     t
 }
 
-fn is_digits(t: List[u8], from: usize, to: usize) -> bool {
+private fn is_digits(t: List[u8], from: usize, to: usize) -> bool {
     if from >= to { return false }
     for i in from..to {
         if !bytes.is_digit(t[i]) { return false }
@@ -374,17 +374,17 @@ fn is_digits(t: List[u8], from: usize, to: usize) -> bool {
 }
 
 /// `dddd-dd-dd`
-fn is_date(t: List[u8]) -> bool {
+private fn is_date(t: List[u8]) -> bool {
     t.len() >= 10 && is_digits(t, 0, 4) && t[4] == 45 && is_digits(t, 5, 7) && t[7] == 45 && is_digits(t, 8, 10)
 }
 
 /// `dd:dd:dd` with optional fraction, at `from`.
-fn is_time_at(t: List[u8], from: usize) -> bool {
+private fn is_time_at(t: List[u8], from: usize) -> bool {
     if t.len() < from + 8 { return false }
     is_digits(t, from, from + 2) && t[from + 2] == 58 && is_digits(t, from + 3, from + 5) && t[from + 5] == 58 && is_digits(t, from + 6, from + 8)
 }
 
-fn has_byte(t: List[u8], b: u8) -> bool {
+private fn has_byte(t: List[u8], b: u8) -> bool {
     for c in t {
         if c == b { return true }
     }
@@ -392,7 +392,7 @@ fn has_byte(t: List[u8], b: u8) -> bool {
 }
 
 /// A decimal integer's digits (with `_` between digits) without the underscores, or None.
-fn clean_digits(t: List[u8], from: usize) -> Option[List[u8]] {
+private fn clean_digits(t: List[u8], from: usize) -> Option[List[u8]] {
     let mut out: List[u8] = List.new()
     if from >= t.len() { return None }
     for i in from..t.len() {
@@ -408,7 +408,7 @@ fn clean_digits(t: List[u8], from: usize) -> Option[List[u8]] {
     Some(out)
 }
 
-fn radix_int(inout p: P, t: List[u8], line: u32, radix: u64) -> Result[u32, ParseError] {
+private fn radix_int(inout p: P, t: List[u8], line: u32, radix: u64) -> Result[u32, ParseError] {
     let mut v: u64 = 0
     if t.len() < 3 { return Err(fail(p, "an integer needs digits after the prefix")) }
     for i in 2..t.len() {
@@ -425,7 +425,7 @@ fn radix_int(inout p: P, t: List[u8], line: u32, radix: u64) -> Result[u32, Pars
     Ok(add_node(inout p, INT, 0, v as i64, line))
 }
 
-fn scalar(inout p: P) -> Result[u32, ParseError] {
+private fn scalar(inout p: P) -> Result[u32, ParseError] {
     let line = p.line.copy()
     let c = peek(p)
     let mut t = token(inout p)
@@ -532,7 +532,7 @@ fn scalar(inout p: P) -> Result[u32, ParseError] {
 }
 
 /// A value at the cursor.
-fn value(inout p: P) -> Result[u32, ParseError] {
+private fn value(inout p: P) -> Result[u32, ParseError] {
     let c = peek(p)
     let line = p.line.copy()
     if c == 34 || c == 39 {
@@ -544,13 +544,13 @@ fn value(inout p: P) -> Result[u32, ParseError] {
     scalar(inout p)
 }
 
-fn enter(inout p: P) -> Result[(), ParseError] {
+private fn enter(inout p: P) -> Result[(), ParseError] {
     p.depth += 1
     if p.depth > MAX_DEPTH { return Err(fail(p, "nested too deeply")) }
     Ok(())
 }
 
-fn array(inout p: P) -> Result[u32, ParseError] {
+private fn array(inout p: P) -> Result[u32, ParseError] {
     enter(inout p)?
     let line = p.line.copy()
     bump(inout p)
@@ -576,7 +576,7 @@ fn array(inout p: P) -> Result[u32, ParseError] {
 
 /// Defines `parts` as dotted keys under table `t` and returns the table that holds the last
 /// one, plus the last key.
-fn dotted_parent(inout p: P, t: u32, parts: List[List[u8]]) -> Result[u32, ParseError] {
+private fn dotted_parent(inout p: P, t: u32, parts: List[List[u8]]) -> Result[u32, ParseError] {
     let mut cur = t.copy()
     for i in 0..(parts.len() - 1) {
         match find(p, cur, parts[i].copy()) {
@@ -599,7 +599,7 @@ fn dotted_parent(inout p: P, t: u32, parts: List[List[u8]]) -> Result[u32, Parse
 }
 
 /// `key = value` into table `t`.
-fn key_value(inout p: P, t: u32) -> Result[(), ParseError] {
+private fn key_value(inout p: P, t: u32) -> Result[(), ParseError] {
     let parts = key_path(inout p)?
     if peek(p) != 61 { return Err(fail(p, "expected `=` after the key")) }
     bump(inout p)
@@ -612,7 +612,7 @@ fn key_value(inout p: P, t: u32) -> Result[(), ParseError] {
     Ok(())
 }
 
-fn inline_table(inout p: P) -> Result[u32, ParseError] {
+private fn inline_table(inout p: P) -> Result[u32, ParseError] {
     enter(inout p)?
     let line = p.line.copy()
     bump(inout p)
@@ -643,7 +643,7 @@ fn inline_table(inout p: P) -> Result[u32, ParseError] {
 }
 
 /// The tables made by dotted keys inside a closed inline table are closed too.
-fn close_dotted(inout p: P, t: u32) {
+private fn close_dotted(inout p: P, t: u32) {
     let c = cont_of(p, t) as usize
     let n = p.doc.conts[c].vals.len()
     for i in 0..n {
@@ -659,7 +659,7 @@ fn close_dotted(inout p: P, t: u32) {
 
 /// The table a header's intermediate segment names (`[a.b.c]`: a and b). `at` is where the
 /// header starts: its errors are reported there.
-fn walk(inout p: P, cur: u32, seg: List[u8], at: ParseError) -> Result[u32, ParseError] {
+private fn walk(inout p: P, cur: u32, seg: List[u8], at: ParseError) -> Result[u32, ParseError] {
     match find(p, cur, seg.copy()) {
         Some(child) => {
             let k = p.doc.nodes[child as usize].kind
@@ -678,12 +678,12 @@ fn walk(inout p: P, cur: u32, seg: List[u8], at: ParseError) -> Result[u32, Pars
     }
 }
 
-fn fail_at(at: ParseError, m: str) -> ParseError { ParseError(at.line, at.col, String.from(m)) }
+private fn fail_at(at: ParseError, m: str) -> ParseError { ParseError(at.line, at.col, String.from(m)) }
 
 /// `[a.b]` or `[[a.b]]` (the cursor is at the first `[`): the table that follows belongs here.
 /// What is wrong with the header's text is reported where it is; what is wrong with the table
 /// it names (defined twice, not a table) at the start of the header.
-fn header(inout p: P) -> Result[u32, ParseError] {
+private fn header(inout p: P) -> Result[u32, ParseError] {
     let at = ParseError(p.line, p.col, String.from(""))
     let line = p.line.copy()
     bump(inout p)
@@ -731,16 +731,16 @@ fn header(inout p: P) -> Result[u32, ParseError] {
 }
 
 /// Limits on a document read from an untrusted source.
-pub type Limits = { max_bytes: u64 }
+type Limits = { max_bytes: u64 }
 
-pub fn limits() -> Limits { Limits(8388608) }
+fn limits() -> Limits { Limits(8388608) }
 
-pub fn lenient() -> Limits { Limits(18446744073709551615) }
+fn lenient() -> Limits { Limits(18446744073709551615) }
 
 /// Parses a TOML document.
-pub fn parse(src: List[u8]) -> Result[Doc, ParseError] { parse_with(src, lenient()) }
+fn parse(src: List[u8]) -> Result[Doc, ParseError] { parse_with(src, lenient()) }
 
-pub fn parse_with(src: List[u8], lim: Limits) -> Result[Doc, ParseError] {
+fn parse_with(src: List[u8], lim: Limits) -> Result[Doc, ParseError] {
     if (src.len() as u64) > lim.max_bytes { return Err(ParseError(1, 1, String.from("the document is too large"))) }
     let mut p = P(src, 0, 1, 1, Doc(List.new(), List.new(), List.new(), 0), 0)
     // a byte order mark
@@ -768,19 +768,19 @@ pub fn parse_with(src: List[u8], lim: Limits) -> Result[Doc, ParseError] {
 
 // ---- reading a document
 
-pub fn kind(d: Doc, id: u32) -> u32 { d.nodes[id as usize].kind }
+fn kind(d: Doc, id: u32) -> u32 { d.nodes[id as usize].kind }
 
-fn cont(d: Doc, id: u32) -> Cont { d.conts[d.nodes[id as usize].a as usize].copy() }
+private fn cont(d: Doc, id: u32) -> Cont { d.conts[d.nodes[id as usize].a as usize].copy() }
 
 /// The number of elements of an array or members of a table.
-pub fn len(d: Doc, id: u32) -> u32 {
+fn len(d: Doc, id: u32) -> u32 {
     let k = kind(d, id)
     if k != ARRAY && k != TABLE { return 0 }
     cont(d, id).vals.len() as u32
 }
 
 /// The member `key` of a table.
-pub fn get(d: Doc, id: u32, key: List[u8]) -> Option[u32] {
+fn get(d: Doc, id: u32, key: List[u8]) -> Option[u32] {
     if kind(d, id) != TABLE { return None }
     let c = cont(d, id)
     for i in 0..c.keys.len() {
@@ -789,11 +789,11 @@ pub fn get(d: Doc, id: u32, key: List[u8]) -> Option[u32] {
     None
 }
 
-fn text(d: Doc, id: u32) -> List[u8] { d.strs[d.nodes[id as usize].a as usize].copy() }
+private fn text(d: Doc, id: u32) -> List[u8] { d.strs[d.nodes[id as usize].a as usize].copy() }
 
 /// The key of member `i` of a table, in the order the members were first written (empty when
 /// `id` is not a table or has no member `i`).
-pub fn key_at(d: Doc, id: u32, i: u32) -> List[u8] {
+fn key_at(d: Doc, id: u32, i: u32) -> List[u8] {
     if kind(d, id) != TABLE { return List.new() }
     let c = cont(d, id)
     if (i as usize) >= c.keys.len() { return List.new() }
@@ -801,7 +801,7 @@ pub fn key_at(d: Doc, id: u32, i: u32) -> List[u8] {
 }
 
 /// Member `i` of a table or element `i` of an array.
-pub fn child_at(d: Doc, id: u32, i: u32) -> Option[u32] {
+fn child_at(d: Doc, id: u32, i: u32) -> Option[u32] {
     let k = kind(d, id)
     if k != ARRAY && k != TABLE { return None }
     let c = cont(d, id)
@@ -817,16 +817,16 @@ pub fn child_at(d: Doc, id: u32, i: u32) -> Option[u32] {
 ///
 /// Nodes are numbered in source order: of two values, the one written first has the smaller
 /// index, whatever tables they are in, so sorting by index gives the order of the file.
-pub fn line(d: Doc, id: u32) -> u32 { d.nodes[id as usize].line }
+fn line(d: Doc, id: u32) -> u32 { d.nodes[id as usize].line }
 
 /// The node a `std/serialization` path names, as a reader's errors give it (`servers[1].host`;
 /// the empty path is the root): `doc.locate(d, e.path)` is the value an error is about. None
 /// when there is no such value (the path of a missing member, say). Paths do not quote keys,
 /// so `a.b` is member `b` of table `a` or the member with the key "a.b": the first, in the
 /// order of the file, that leads to a value.
-pub fn locate(d: Doc, path: List[u8]) -> Option[u32] { locate_from(d, d.root, path, 0) }
+fn locate(d: Doc, path: List[u8]) -> Option[u32] { locate_from(d, d.root, path, 0) }
 
-fn locate_from(d: Doc, id: u32, path: List[u8], from: usize) -> Option[u32] {
+private fn locate_from(d: Doc, id: u32, path: List[u8], from: usize) -> Option[u32] {
     if from >= path.len() { return Some(id) }
     let k = kind(d, id)
     if k == ARRAY {
@@ -870,7 +870,7 @@ fn locate_from(d: Doc, id: u32, path: List[u8], from: usize) -> Option[u32] {
 /// The source line of the value at `path` (`locate`), or, when there is none, of the nearest
 /// value around it that exists: the line to report an error of a reader at
 /// (`doc.line_at(d, e.path)`; a missing member is reported at its table).
-pub fn line_at(d: Doc, path: List[u8]) -> u32 {
+fn line_at(d: Doc, path: List[u8]) -> u32 {
     let mut p = path.copy()
     while p.len() > 0 {
         match locate(d, p) {
@@ -888,7 +888,7 @@ pub fn line_at(d: Doc, path: List[u8]) -> u32 {
 }
 
 /// The path-style name of a node kind, for messages.
-fn kind_word(k: u32) -> str {
+private fn kind_word(k: u32) -> str {
     if k == STR { return "a string" }
     if k == INT { return "an integer" }
     if k == FLOAT { return "a float" }
@@ -901,10 +901,10 @@ fn kind_word(k: u32) -> str {
 
 /// A cursor on node `node` of a parsed document, for `serialization.Deserialize`: the format named
 /// "toml". `path` is the path to the node (`servers[1].host`).
-pub type Deserializer = { doc: Doc, node: u32, path: List[u8] }
+type Deserializer = { doc: Doc, node: u32, path: List[u8] }
 
 /// A reader of node `node` (path empty).
-pub fn deserializer(doc: Doc, node: u32) -> Deserializer { Deserializer(doc, node, List.new()) }
+fn deserializer(doc: Doc, node: u32) -> Deserializer { Deserializer(doc, node, List.new()) }
 
 impl serialization.Deserializer for Deserializer {
     fn format(self) -> str { "toml" }

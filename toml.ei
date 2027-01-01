@@ -32,26 +32,26 @@ import std.serialization
 import std.time
 import toml.doc
 
-pub type Val = | Str(s: List[u8]) | Int(n: i64) | Bool(b: bool) | Strs(items: List[List[u8]])
+type Val = | Str(s: List[u8]) | Int(n: i64) | Bool(b: bool) | Strs(items: List[List[u8]])
 
-pub type Entry = { key: List[u8], val: Val, line: u32 }
+type Entry = { key: List[u8], val: Val, line: u32 }
 
-pub type ParseError = { line: u32, col: u32, msg: String }
+type ParseError = { line: u32, col: u32, msg: String }
 
-type P = { src: List[u8], i: usize, line: u32, col: u32 }
+private type P = { src: List[u8], i: usize, line: u32, col: u32 }
 
-type Count = { name: List[u8], n: u64 }
+private type Count = { name: List[u8], n: u64 }
 
-fn fail(p: P, m: str) -> ParseError { ParseError(p.line, p.col, String.from(m)) }
+private fn fail(p: P, m: str) -> ParseError { ParseError(p.line, p.col, String.from(m)) }
 
-fn peek(p: P) -> u8 {
+private fn peek(p: P) -> u8 {
     if p.i < p.src.len() { return p.src[p.i] }
     0
 }
 
-fn at_end(p: P) -> bool { p.i >= p.src.len() }
+private fn at_end(p: P) -> bool { p.i >= p.src.len() }
 
-fn bump(inout p: P) {
+private fn bump(inout p: P) {
     if p.i < p.src.len() {
         if p.src[p.i] == 10 {
             p.line += 1
@@ -64,12 +64,12 @@ fn bump(inout p: P) {
 }
 
 /// Spaces and tabs.
-fn blank(inout p: P) {
+private fn blank(inout p: P) {
     while peek(p) == 32 || peek(p) == 9 { bump(inout p) }
 }
 
 /// Blanks, newlines and comments.
-fn space(inout p: P) {
+private fn space(inout p: P) {
     while !at_end(p) {
         let c = peek(p)
         if c == 32 || c == 9 || c == 10 || c == 13 {
@@ -83,7 +83,7 @@ fn space(inout p: P) {
 }
 
 /// Blanks, an optional comment, then a newline or the end of the input.
-fn end_line(inout p: P) -> Result[bool, ParseError] {
+private fn end_line(inout p: P) -> Result[bool, ParseError] {
     blank(inout p)
     if peek(p) == 35 {
         while !at_end(p) && peek(p) != 10 { bump(inout p) }
@@ -95,10 +95,10 @@ fn end_line(inout p: P) -> Result[bool, ParseError] {
     Ok(true)
 }
 
-fn is_bare(c: u8) -> bool { bytes.is_ident(c) || c == 45 }
+private fn is_bare(c: u8) -> bool { bytes.is_ident(c) || c == 45 }
 
 /// "..." with the opening quote at the cursor.
-fn string(inout p: P) -> Result[List[u8], ParseError] {
+private fn string(inout p: P) -> Result[List[u8], ParseError] {
     bump(inout p)
     let mut out: List[u8] = List.new()
     while true {
@@ -132,7 +132,7 @@ fn string(inout p: P) -> Result[List[u8], ParseError] {
 }
 
 /// One key segment: bare or quoted.
-fn key_part(inout p: P) -> Result[List[u8], ParseError] {
+private fn key_part(inout p: P) -> Result[List[u8], ParseError] {
     if peek(p) == 34 { return string(inout p) }
     let mut out: List[u8] = List.new()
     while is_bare(peek(p)) {
@@ -144,7 +144,7 @@ fn key_part(inout p: P) -> Result[List[u8], ParseError] {
 }
 
 /// a.b."c d" -> `a.b.c d`
-fn key(inout p: P) -> Result[List[u8], ParseError] {
+private fn key(inout p: P) -> Result[List[u8], ParseError] {
     let mut k = key_part(inout p)?
     blank(inout p)
     while peek(p) == 46 {
@@ -158,7 +158,7 @@ fn key(inout p: P) -> Result[List[u8], ParseError] {
     Ok(k)
 }
 
-fn join_key(prefix: List[u8], k: List[u8]) -> List[u8] {
+private fn join_key(prefix: List[u8], k: List[u8]) -> List[u8] {
     if prefix.len() == 0 { return k }
     let mut out = prefix.copy()
     out.push(46)
@@ -166,7 +166,7 @@ fn join_key(prefix: List[u8], k: List[u8]) -> List[u8] {
     out
 }
 
-fn add(inout out: List[Entry], k: List[u8], v: Val, line: u32) -> Result[bool, ParseError] {
+private fn add(inout out: List[Entry], k: List[u8], v: Val, line: u32) -> Result[bool, ParseError] {
     for e in out {
         if bytes.eq(e.key, k) { return Err(ParseError(line, 1, String.from("duplicate key"))) }
     }
@@ -174,7 +174,7 @@ fn add(inout out: List[Entry], k: List[u8], v: Val, line: u32) -> Result[bool, P
     Ok(true)
 }
 
-fn integer(inout p: P) -> Result[i64, ParseError] {
+private fn integer(inout p: P) -> Result[i64, ParseError] {
     let mut neg = false
     if peek(p) == 45 || peek(p) == 43 {
         neg = peek(p) == 45
@@ -200,7 +200,7 @@ fn integer(inout p: P) -> Result[i64, ParseError] {
 }
 
 /// [ "a", "b", ] (strings only; may span lines and hold comments)
-fn array(inout p: P) -> Result[List[List[u8]], ParseError] {
+private fn array(inout p: P) -> Result[List[List[u8]], ParseError] {
     bump(inout p)
     let mut items: List[List[u8]] = List.new()
     while true {
@@ -223,7 +223,7 @@ fn array(inout p: P) -> Result[List[List[u8]], ParseError] {
 }
 
 /// Parse the value for key `k` (already prefixed); inline tables add several entries.
-fn value(inout p: P, k: List[u8], inout out: List[Entry]) -> Result[bool, ParseError] {
+private fn value(inout p: P, k: List[u8], inout out: List[Entry]) -> Result[bool, ParseError] {
     let line = p.line.copy()
     let c = peek(p)
     if c == 34 {
@@ -276,7 +276,7 @@ fn value(inout p: P, k: List[u8], inout out: List[Entry]) -> Result[bool, ParseE
 }
 
 /// Bump and return the next index for `[[name]]`.
-fn next_index(inout counts: List[Count], name: List[u8]) -> u64 {
+private fn next_index(inout counts: List[Count], name: List[u8]) -> u64 {
     for i in 0..counts.len() {
         if bytes.eq(counts[i].name, name) {
             let n = counts[i].n.copy()
@@ -288,7 +288,7 @@ fn next_index(inout counts: List[Count], name: List[u8]) -> u64 {
     0
 }
 
-pub fn parse(src: List[u8]) -> Result[List[Entry], ParseError] {
+fn parse(src: List[u8]) -> Result[List[Entry], ParseError] {
     let mut p = P(src, 0, 1, 1)
     let mut out: List[Entry] = List.new()
     let mut prefix: List[u8] = List.new()
@@ -327,7 +327,7 @@ pub fn parse(src: List[u8]) -> Result[List[Entry], ParseError] {
 
 // ---- lookups
 
-pub fn get(doc: List[Entry], k: List[u8]) -> Option[Entry] {
+fn get(doc: List[Entry], k: List[u8]) -> Option[Entry] {
     for e in doc {
         if bytes.eq(e.key, k) { return Some(e) }
     }
@@ -335,7 +335,7 @@ pub fn get(doc: List[Entry], k: List[u8]) -> Option[Entry] {
 }
 
 /// Distinct next segments of keys under `prefix.` (e.g. dependency names under `deps`).
-pub fn children(doc: List[Entry], prefix: List[u8]) -> List[List[u8]] {
+fn children(doc: List[Entry], prefix: List[u8]) -> List[List[u8]] {
     let mut want = prefix.copy()
     want.push(46)
     let mut out: List[List[u8]] = List.new()
@@ -357,7 +357,7 @@ pub fn children(doc: List[Entry], prefix: List[u8]) -> List[List[u8]] {
 }
 
 /// A basic string, quoted and escaped for output.
-pub fn quote(s: List[u8]) -> List[u8] {
+fn quote(s: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     out.push(34)
     for c in s {
@@ -386,9 +386,9 @@ pub fn quote(s: List[u8]) -> List[u8] {
 /// A TOML writer for `serialization.Serialize` (`to_bytes`, `to_string`): the format named "toml". The
 /// events build a `serialization.Value` (a TOML document cannot be written in event order: a table's
 /// plain keys come before its sub-tables), which `to_bytes` renders.
-pub type Serializer = { v: serialization.ValueSerializer }
+type Serializer = { v: serialization.ValueSerializer }
 
-pub fn serializer() -> Serializer { Serializer(serialization.ValueSerializer(List.new(), None, false)) }
+fn serializer() -> Serializer { Serializer(serialization.ValueSerializer(List.new(), None, false)) }
 
 impl serialization.Serializer for Serializer {
     fn format(self) -> str { "toml" }
@@ -416,7 +416,7 @@ impl serialization.Serializer for Serializer {
     fn merge_next(inout self) -> Result[(), serialization.Error] { self.v.merge_next() }
 }
 
-fn is_bare_key(k: List[u8]) -> bool {
+private fn is_bare_key(k: List[u8]) -> bool {
     if k.len() == 0 { return false }
     for c in k {
         if !(bytes.is_ident(c) || c == 45) { return false }
@@ -424,13 +424,13 @@ fn is_bare_key(k: List[u8]) -> bool {
     true
 }
 
-fn key_text(k: List[u8]) -> List[u8] {
+private fn key_text(k: List[u8]) -> List[u8] {
     if is_bare_key(k) { return k }
     quote_full(k)
 }
 
 /// A basic string with every control character escaped.
-fn quote_full(s: List[u8]) -> List[u8] {
+private fn quote_full(s: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     out.push(34)
     for c in s {
@@ -455,12 +455,12 @@ fn quote_full(s: List[u8]) -> List[u8] {
     out
 }
 
-fn hex_nibble(n: u8) -> u8 {
+private fn hex_nibble(n: u8) -> u8 {
     if n < 10 { return 48 + n }
     87 + n
 }
 
-fn float_text(v: f64) -> List[u8] {
+private fn float_text(v: f64) -> List[u8] {
     if v != v { return "nan".bytes() }
     if v - v != 0.0 {
         if v < 0.0 { return "-inf".bytes() }
@@ -476,14 +476,14 @@ fn float_text(v: f64) -> List[u8] {
     t
 }
 
-fn is_null(v: serialization.Value) -> bool {
+private fn is_null(v: serialization.Value) -> bool {
     match v {
         serialization.VNull => true
         _ => false
     }
 }
 
-fn is_map(v: serialization.Value) -> bool {
+private fn is_map(v: serialization.Value) -> bool {
     match v {
         serialization.VMap(_) => true
         _ => false
@@ -491,7 +491,7 @@ fn is_map(v: serialization.Value) -> bool {
 }
 
 /// A non-empty list whose elements are all tables: written as `[[a.b]]` sections.
-fn is_tables(v: serialization.Value) -> bool {
+private fn is_tables(v: serialization.Value) -> bool {
     match v {
         serialization.VList(xs) => {
             if xs.len() == 0 { return false }
@@ -505,7 +505,7 @@ fn is_tables(v: serialization.Value) -> bool {
 }
 
 /// A value written inline: scalars, arrays and inline tables.
-fn inline(inout out: List[u8], v: serialization.Value) -> Result[(), serialization.Error] {
+private fn inline(inout out: List[u8], v: serialization.Value) -> Result[(), serialization.Error] {
     match v {
         serialization.VNull => Err(serialization.error("TOML has no null: an absent option cannot be written inside a list"))
         serialization.VBool(b) => {
@@ -563,14 +563,14 @@ fn inline(inout out: List[u8], v: serialization.Value) -> Result[(), serializati
     }
 }
 
-fn dotted(path: List[List[u8]]) -> List[u8] {
+private fn dotted(path: List[List[u8]]) -> List[u8] {
     let mut parts: List[List[u8]] = List.new()
     for k in path { parts.push(key_text(k)) }
     bytes.join(parts, ".".bytes())
 }
 
 /// The members of a table: plain `key = value` lines first, then its sub-tables.
-fn table_body(inout out: List[u8], path: List[List[u8]], es: List[serialization.Entry]) -> Result[(), serialization.Error] {
+private fn table_body(inout out: List[u8], path: List[List[u8]], es: List[serialization.Entry]) -> Result[(), serialization.Error] {
     for e in es {
         if is_null(e.value) || is_map(e.value) || is_tables(e.value) { continue }
         bytes.append(inout out, key_text(e.key))
@@ -619,7 +619,7 @@ fn table_body(inout out: List[u8], path: List[List[u8]], es: List[serialization.
 }
 
 /// The TOML text of a table value.
-fn render(v: serialization.Value) -> Result[List[u8], serialization.Error] {
+private fn render(v: serialization.Value) -> Result[List[u8], serialization.Error] {
     match v {
         serialization.VMap(es) => {
             let mut out: List[u8] = List.new()
@@ -631,7 +631,7 @@ fn render(v: serialization.Value) -> Result[List[u8], serialization.Error] {
 }
 
 /// `x` as TOML text. `x` must be a record, a map or an enum with fields.
-pub fn to_bytes[T: serialization.Serialize](x: T) -> Result[List[u8], serialization.Error] {
+fn to_bytes[T: serialization.Serialize](x: T) -> Result[List[u8], serialization.Error] {
     let mut s = serializer()
     x.serialize(inout s)?
     match s.v.out {
@@ -641,7 +641,7 @@ pub fn to_bytes[T: serialization.Serialize](x: T) -> Result[List[u8], serializat
 }
 
 /// `x` as TOML text, as a `String`.
-pub fn to_string[T: serialization.Serialize](x: T) -> Result[String, serialization.Error] {
+fn to_string[T: serialization.Serialize](x: T) -> Result[String, serialization.Error] {
     let b = to_bytes(x)?
     match String.from_bytes(b) {
         Ok(s) => Ok(s)
@@ -650,12 +650,12 @@ pub fn to_string[T: serialization.Serialize](x: T) -> Result[String, serializati
 }
 
 /// The value of type T in the TOML text `src`, parsed within `doc.limits()` (8 MiB).
-pub fn from_bytes[T: serialization.Deserialize](src: List[u8]) -> Result[T, serialization.Error] { from_bytes_with(src, doc.limits()) }
+fn from_bytes[T: serialization.Deserialize](src: List[u8]) -> Result[T, serialization.Error] { from_bytes_with(src, doc.limits()) }
 
 /// The value of type T in the TOML text `s`.
-pub fn from_string[T: serialization.Deserialize](s: String) -> Result[T, serialization.Error] { from_bytes(s.bytes()) }
+fn from_string[T: serialization.Deserialize](s: String) -> Result[T, serialization.Error] { from_bytes(s.bytes()) }
 
-pub fn from_bytes_with[T: serialization.Deserialize](src: List[u8], lim: doc.Limits) -> Result[T, serialization.Error] {
+fn from_bytes_with[T: serialization.Deserialize](src: List[u8], lim: doc.Limits) -> Result[T, serialization.Error] {
     let d = match doc.parse_with(src, lim) {
         Ok(x) => x
         Err(e) => { return Err(serialization.error_at(List.new(), doc.error_text(e))) }
@@ -667,8 +667,8 @@ pub fn from_bytes_with[T: serialization.Deserialize](src: List[u8], lim: doc.Lim
 /// document, so it can say where a value is: `doc.line_at(d, e.path)` is the line of an error
 /// `e` (a missing or an unknown member is reported at its table: the path is the table's), and
 /// `doc.line_at(d, "server.port".bytes())` the line of a value that was read.
-pub fn from_doc[T: serialization.Deserialize](d: doc.Doc) -> Result[T, serialization.Error] { from_node(d, d.root) }
+fn from_doc[T: serialization.Deserialize](d: doc.Doc) -> Result[T, serialization.Error] { from_node(d, d.root) }
 
 /// The value of type T at node `node` of a parsed document (a table read as a record, an array
 /// as a list, ...). Error paths start at the node.
-pub fn from_node[T: serialization.Deserialize](d: doc.Doc, node: u32) -> Result[T, serialization.Error] { T.deserialize(doc.deserializer(d, node)) }
+fn from_node[T: serialization.Deserialize](d: doc.Doc, node: u32) -> Result[T, serialization.Error] { T.deserialize(doc.deserializer(d, node)) }
