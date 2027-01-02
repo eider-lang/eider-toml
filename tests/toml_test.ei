@@ -1,19 +1,18 @@
-import core.sys
 import std.bytes
 import std.io
 import toml
 
 fn dump(src: str) uses io {
-    match toml.parse(sys.lit(src)) {
+    match toml.parse(src.bytes()) {
         Ok(doc) => {
             for e in doc {
                 let mut l = e.key.copy()
-                bytes.append(inout l, sys.lit(" = "))
+                bytes.append(inout l, " = ".bytes())
                 match e.val {
                     toml.Str(s) => bytes.append(inout l, toml.quote(s))
                     toml.Int(n) => bytes.append(inout l, bytes.from_i64(n))
                     toml.Bool(b) => {
-                        let w = if b { sys.lit("true") } else { sys.lit("false") }
+                        let w = if b { "true".bytes() } else { "false".bytes() }
                         bytes.append(inout l, w)
                     }
                     toml.Strs(items) => {
@@ -25,13 +24,13 @@ fn dump(src: str) uses io {
                         l.push(93)
                     }
                 }
-                bytes.append(inout l, sys.lit("  @"))
+                bytes.append(inout l, "  @".bytes())
                 bytes.append(inout l, bytes.from_u64(e.line as u64))
                 io.outln(l)
             }
         }
         Err(e) => {
-            let mut l = sys.lit("error ")
+            let mut l = "error ".bytes()
             bytes.append(inout l, bytes.from_u64(e.line as u64))
             l.push(58)
             bytes.append(inout l, bytes.from_u64(e.col as u64))
